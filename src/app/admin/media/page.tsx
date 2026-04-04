@@ -46,6 +46,30 @@ interface MediaFormData {
   featured: boolean;
 }
 
+interface ApiErrorPayload {
+  message?: string;
+  errors?: Array<{ field?: string; message?: string }>;
+}
+
+const parseCsv = (value: string) =>
+  value
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+const getApiErrorMessage = (error: Error & { response?: { data?: ApiErrorPayload } }) => {
+  const data = error.response?.data;
+  if (data?.errors?.length) {
+    return data.errors
+      .map((item) =>
+        item.field ? `${item.field}: ${item.message ?? "Invalid value"}` : item.message,
+      )
+      .filter(Boolean)
+      .join(" | ");
+  }
+  return data?.message || "Request failed";
+};
+
 const defaultForm: MediaFormData = {
   title: "",
   synopsis: "",
@@ -88,8 +112,8 @@ export default function AdminMediaPage() {
       setDialogOpen(false);
       setForm(defaultForm);
     },
-    onError: (error: Error & { response?: { data?: { message?: string } } }) =>
-      toast.error(error.response?.data?.message || "Failed to create"),
+    onError: (error: Error & { response?: { data?: ApiErrorPayload } }) =>
+      toast.error(getApiErrorMessage(error)),
   });
 
   const updateMutation = useMutation({
@@ -102,8 +126,8 @@ export default function AdminMediaPage() {
       setForm(defaultForm);
       setEditingId(null);
     },
-    onError: (error: Error & { response?: { data?: { message?: string } } }) =>
-      toast.error(error.response?.data?.message || "Failed to update"),
+    onError: (error: Error & { response?: { data?: ApiErrorPayload } }) =>
+      toast.error(getApiErrorMessage(error)),
   });
 
   const deleteMutation = useMutation({
@@ -116,23 +140,27 @@ export default function AdminMediaPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const releaseYear = Number(form.releaseYear);
     const payload = {
-      ...form,
-      genres: form.genres
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-      cast: form.cast
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-      streamingPlatforms: form.streamingPlatforms
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-      posterUrl: form.posterUrl || undefined,
-      trailerUrl: form.trailerUrl || undefined,
+      title: form.title.trim(),
+      synopsis: form.synopsis.trim(),
+      type: form.type,
+      genres: parseCsv(form.genres),
+      releaseYear,
+      director: form.director.trim(),
+      cast: parseCsv(form.cast),
+      streamingPlatforms: parseCsv(form.streamingPlatforms),
+      posterUrl: form.posterUrl.trim() || undefined,
+      trailerUrl: form.trailerUrl.trim() || undefined,
+      pricing: form.pricing,
+      featured: form.featured,
     };
+
+    if (!Number.isFinite(releaseYear)) {
+      toast.error("releaseYear: Please enter a valid year");
+      return;
+    }
+
     if (editingId) {
       updateMutation.mutate({ id: editingId, data: payload });
     } else {
