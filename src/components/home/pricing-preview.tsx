@@ -47,7 +47,7 @@ const plans = [
 
 export function PricingPreview() {
   return (
-    <section className="container mx-auto px-4">
+    <section className="section-block">
       <div className="text-center mb-10">
         <p className="text-sm font-semibold uppercase tracking-widest text-primary mb-3">
           Pricing
@@ -59,7 +59,7 @@ export function PricingPreview() {
           Start free, upgrade when you&apos;re ready
         </p>
       </div>
-      <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+      <div className="grid gap-6 md:grid-cols-3">
         {plans.map((plan) => {
           const Icon = plan.icon;
           return (

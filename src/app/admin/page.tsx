@@ -1,196 +1,145 @@
 "use client";
 
-import { useSession } from "@/lib/auth-client";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Film,
-  Users,
-  Star,
-  MessageSquare,
-  Clock,
-  CheckCircle,
-  Crown,
-  TrendingUp,
-} from "lucide-react";
-import Link from "next/link";
+import { useSession } from "@/lib/auth-client";
+import { BarChartCard, DonutChartCard, TrendLineCard } from "@/components/dashboard/simple-charts";
+import { RoleRequiredState, SignInRequiredState } from "@/components/ui/access-state";
+import { Card, CardContent } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
 import type { DashboardStats, SubscriptionAnalytics } from "@/types";
+
+interface TopMedia {
+  id: string;
+  title: string;
+  avgRating: number;
+  _count: { reviews: number };
+}
 
 export default function AdminPage() {
   const { data: session } = useSession();
-
+  const role = (session?.user as Record<string, unknown>)?.role as string | undefined;
   const { data: stats } = useQuery({
     queryKey: ["admin", "dashboard"],
     queryFn: async () => {
       const res = await api.get<{ data: DashboardStats }>("/admin/dashboard");
       return res.data.data;
     },
-    enabled: (session?.user as Record<string, unknown>)?.role === "ADMIN",
+    enabled: role === "ADMIN",
   });
 
   const { data: subAnalytics } = useQuery({
     queryKey: ["admin", "subscription-analytics"],
     queryFn: async () => {
-      const res = await api.get<{ data: SubscriptionAnalytics }>(
-        "/admin/subscription-analytics",
-      );
+      const res = await api.get<{ data: SubscriptionAnalytics }>("/admin/subscription-analytics");
       return res.data.data;
     },
-    enabled: (session?.user as Record<string, unknown>)?.role === "ADMIN",
+    enabled: role === "ADMIN",
   });
 
-  if ((session?.user as Record<string, unknown>)?.role !== "ADMIN") {
+  const { data: topRated } = useQuery({
+    queryKey: ["admin", "top-rated"],
+    queryFn: async () => {
+      const res = await api.get<{ data: TopMedia[] }>("/admin/top-rated");
+      return res.data.data.slice(0, 5);
+    },
+    enabled: role === "ADMIN",
+  });
+
+  if (!session?.user) {
     return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <p>Admin access required</p>
-      </div>
+      <SignInRequiredState
+        title="Sign in to access the admin dashboard"
+        description="Platform-wide analytics and moderation controls are only available to authorized administrator accounts."
+      />
     );
   }
 
-  const statCards = [
-    {
-      label: "Total Users",
-      value: stats?.totalUsers ?? 0,
-      icon: Users,
-      color: "text-blue-500",
-    },
-    {
-      label: "Total Media",
-      value: stats?.totalMedia ?? 0,
-      icon: Film,
-      color: "text-green-500",
-    },
-    {
-      label: "Movies",
-      value: stats?.totalMovies ?? 0,
-      icon: Film,
-      color: "text-purple-500",
-    },
-    {
-      label: "Series",
-      value: stats?.totalSeries ?? 0,
-      icon: Film,
-      color: "text-indigo-500",
-    },
-    {
-      label: "Published Reviews",
-      value: stats?.publishedReviews ?? 0,
-      icon: CheckCircle,
-      color: "text-emerald-500",
-    },
-    {
-      label: "Pending Reviews",
-      value: stats?.pendingReviews ?? 0,
-      icon: Clock,
-      color: "text-yellow-500",
-    },
-    {
-      label: "Comments",
-      value: stats?.totalComments ?? 0,
-      icon: MessageSquare,
-      color: "text-pink-500",
-    },
-    {
-      label: "Active Subscriptions",
-      value: stats?.activeSubscriptions ?? 0,
-      icon: Crown,
-      color: "text-orange-500",
-    },
-  ];
+  if (role !== "ADMIN") {
+    return (
+      <RoleRequiredState
+        title="Admin access required"
+        description="This dashboard is reserved for administrator accounts."
+      />
+    );
+  }
 
   return (
-    <div className="container mx-auto px-4 py-8 space-y-8">
-      <h1 className="text-3xl font-bold">Admin Dashboard</h1>
-
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {statCards.map((card) => (
-          <Card key={card.label}>
+    <div className="space-y-6">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: "Users", value: stats?.totalUsers ?? 0 },
+          { label: "Titles", value: stats?.totalMedia ?? 0 },
+          { label: "Published Reviews", value: stats?.publishedReviews ?? 0 },
+          { label: "Active Subscriptions", value: stats?.activeSubscriptions ?? 0 },
+        ].map((item) => (
+          <Card key={item.label} className="surface-card">
             <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">{card.label}</p>
-                  <p className="text-2xl font-bold">{card.value}</p>
-                </div>
-                <card.icon className={`h-8 w-8 ${card.color}`} />
-              </div>
+              <p className="text-sm text-muted-foreground">{item.label}</p>
+              <p className="mt-2 text-3xl font-bold">{item.value}</p>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {/* Subscription Analytics */}
-      {subAnalytics && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5" />
-              Subscription Analytics
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              <div className="text-center">
-                <p className="text-2xl font-bold">{subAnalytics.active}</p>
-                <p className="text-sm text-muted-foreground">Active</p>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <BarChartCard
+          title="Content Mix"
+          data={[
+            { label: "Movies", value: stats?.totalMovies ?? 0 },
+            { label: "Series", value: stats?.totalSeries ?? 0 },
+            { label: "Comments", value: stats?.totalComments ?? 0 },
+          ]}
+        />
+        <DonutChartCard
+          title="Subscription Overview"
+          data={[
+            { label: "Monthly", value: subAnalytics?.monthly ?? 0 },
+            { label: "Yearly", value: subAnalytics?.yearly ?? 0 },
+            { label: "Cancelled", value: subAnalytics?.cancelled ?? 0 },
+            { label: "Expired", value: subAnalytics?.expired ?? 0 },
+          ]}
+        />
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
+        <TrendLineCard
+          title="Platform Growth Snapshot"
+          data={[
+            { label: "Users", value: stats?.totalUsers ?? 0 },
+            { label: "Media", value: stats?.totalMedia ?? 0 },
+            { label: "Reviews", value: stats?.totalReviews ?? 0 },
+            { label: "Subscribers", value: stats?.activeSubscriptions ?? 0 },
+          ]}
+        />
+
+        <Card className="surface-card">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="section-kicker">Top Rated</p>
+                <h2 className="mt-2 text-2xl font-bold">Best-performing titles</h2>
               </div>
-              <div className="text-center">
-                <p className="text-2xl font-bold">{subAnalytics.monthly}</p>
-                <p className="text-sm text-muted-foreground">Monthly</p>
-              </div>
-              <div className="text-center">
-                <p className="text-2xl font-bold">{subAnalytics.yearly}</p>
-                <p className="text-sm text-muted-foreground">Yearly</p>
-              </div>
-              <div className="text-center">
-                <p className="text-2xl font-bold">{subAnalytics.cancelled}</p>
-                <p className="text-sm text-muted-foreground">Cancelled</p>
-              </div>
-              <div className="text-center">
-                <p className="text-2xl font-bold">{subAnalytics.expired}</p>
-                <p className="text-sm text-muted-foreground">Expired</p>
-              </div>
+              <Link href="/admin/media" className={buttonVariants({ variant: "outline", className: "rounded-full" })}>
+                Manage media
+              </Link>
+            </div>
+            <div className="mt-6 space-y-3">
+              {topRated?.map((item) => (
+                <div key={item.id} className="rounded-2xl bg-muted/70 px-4 py-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className="font-semibold">{item.title}</p>
+                      <p className="text-sm text-muted-foreground">{item._count.reviews} reviews</p>
+                    </div>
+                    <p className="text-lg font-bold">{item.avgRating || "N/A"}</p>
+                  </div>
+                </div>
+              ))}
             </div>
           </CardContent>
         </Card>
-      )}
-
-      {/* Quick links */}
-      <div className="grid md:grid-cols-3 gap-4">
-        <Link href="/admin/media">
-          <Card className="hover:border-primary transition-colors cursor-pointer">
-            <CardContent className="pt-6 text-center">
-              <Film className="h-8 w-8 mx-auto mb-2" />
-              <p className="font-semibold">Manage Media</p>
-              <p className="text-sm text-muted-foreground">
-                Add, edit, or remove titles
-              </p>
-            </CardContent>
-          </Card>
-        </Link>
-        <Link href="/admin/reviews">
-          <Card className="hover:border-primary transition-colors cursor-pointer">
-            <CardContent className="pt-6 text-center">
-              <Star className="h-8 w-8 mx-auto mb-2" />
-              <p className="font-semibold">Manage Reviews</p>
-              <p className="text-sm text-muted-foreground">
-                Approve or unpublish reviews
-              </p>
-            </CardContent>
-          </Card>
-        </Link>
-        <Link href="/admin/users">
-          <Card className="hover:border-primary transition-colors cursor-pointer">
-            <CardContent className="pt-6 text-center">
-              <Users className="h-8 w-8 mx-auto mb-2" />
-              <p className="font-semibold">Manage Users</p>
-              <p className="text-sm text-muted-foreground">
-                View and manage user accounts
-              </p>
-            </CardContent>
-          </Card>
-        </Link>
       </div>
     </div>
   );

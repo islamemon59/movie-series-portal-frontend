@@ -1,0 +1,14 @@
+<svg width="640" height="960" viewBox="0 0 640 960" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="640" height="960" rx="48" fill="#1F2937"/>
+  <rect x="40" y="40" width="560" height="880" rx="36" fill="#111827" stroke="#374151" stroke-width="4"/>
+  <circle cx="320" cy="320" r="88" fill="#E07A2F" fill-opacity="0.18"/>
+  <path d="M287 278H353C379.51 278 401 299.49 401 326V634C401 660.51 379.51 682 353 682H287C260.49 682 239 660.51 239 634V326C239 299.49 260.49 278 287 278Z" fill="#E07A2F"/>
+  <path d="M274 343C274 329.193 285.193 318 299 318H341C354.807 318 366 329.193 366 343V392C366 405.807 354.807 417 341 417H299C285.193 417 274 405.807 274 392V343Z" fill="#F8FAFC"/>
+  <path d="M274 480C274 466.193 285.193 455 299 455H341C354.807 455 366 466.193 366 480V619C366 632.807 354.807 644 341 644H299C285.193 644 274 632.807 274 619V480Z" fill="#F8FAFC"/>
+  <text x="320" y="770" text-anchor="middle" fill="#F9FAFB" font-family="Arial, sans-serif" font-size="34" font-weight="700">
+    MovieHub
+  </text>
+  <text x="320" y="812" text-anchor="middle" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="22">
+    Poster unavailable
+  </text>
+</svg>

@@ -25,9 +25,10 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RoleRequiredState, SignInRequiredState } from "@/components/ui/access-state";
 import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import type { Media, PaginatedResponse } from "@/types";
 
@@ -87,11 +88,14 @@ const defaultForm: MediaFormData = {
 
 export default function AdminMediaPage() {
   const { data: session } = useSession();
+  const role = (session?.user as Record<string, unknown>)?.role as string | undefined;
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<MediaFormData>(defaultForm);
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("ALL");
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-media", page],
@@ -101,7 +105,7 @@ export default function AdminMediaPage() {
       });
       return res.data;
     },
-    enabled: (session?.user as Record<string, unknown>)?.role === "ADMIN",
+    enabled: role === "ADMIN",
   });
 
   const createMutation = useMutation({
@@ -193,20 +197,69 @@ export default function AdminMediaPage() {
     setDialogOpen(true);
   };
 
-  if ((session?.user as Record<string, unknown>)?.role !== "ADMIN") {
+  const isPending = createMutation.isPending || updateMutation.isPending;
+  const filteredMedia = useMemo(
+    () =>
+      data?.data.filter((item) => {
+        const matchesSearch =
+          item.title.toLowerCase().includes(search.toLowerCase()) ||
+          item.director.toLowerCase().includes(search.toLowerCase());
+        const matchesType = typeFilter === "ALL" || item.type === typeFilter;
+        return matchesSearch && matchesType;
+      }) ?? [],
+    [data?.data, search, typeFilter],
+  );
+
+  if (!session?.user) {
     return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <p>Admin access required</p>
-      </div>
+      <SignInRequiredState
+        title="Sign in to manage the library"
+        description="Creating, editing, and deleting media records requires an admin account."
+      />
     );
   }
 
-  const isPending = createMutation.isPending || updateMutation.isPending;
+  if (role !== "ADMIN") {
+    return (
+      <RoleRequiredState
+        title="Admin access required"
+        description="Library management is only available to administrator accounts."
+      />
+    );
+  }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold">Manage Media</h1>
+    <div className="space-y-6">
+      <div className="surface-card flex flex-col gap-4 p-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-1 gap-3">
+          <Input
+            placeholder="Filter by title or director"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="max-w-md rounded-full"
+          />
+          <Button
+            variant={typeFilter === "ALL" ? "default" : "outline"}
+            className="rounded-full"
+            onClick={() => setTypeFilter("ALL")}
+          >
+            All
+          </Button>
+          <Button
+            variant={typeFilter === "MOVIE" ? "default" : "outline"}
+            className="rounded-full"
+            onClick={() => setTypeFilter("MOVIE")}
+          >
+            Movies
+          </Button>
+          <Button
+            variant={typeFilter === "SERIES" ? "default" : "outline"}
+            className="rounded-full"
+            onClick={() => setTypeFilter("SERIES")}
+          >
+            Series
+          </Button>
+        </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger render={<Button />} onClick={openCreate}>
             <Plus className="h-4 w-4 mr-2" />
@@ -377,8 +430,8 @@ export default function AdminMediaPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {data?.data?.map((media) => (
-            <Card key={media.id}>
+          {filteredMedia.map((media) => (
+            <Card key={media.id} className="surface-card">
               <CardContent className="pt-4">
                 <div className="flex items-center gap-4">
                   <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded">
@@ -437,6 +490,7 @@ export default function AdminMediaPage() {
             <div className="flex justify-center gap-2 mt-4">
               <Button
                 variant="outline"
+                className="rounded-full"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
               >
@@ -447,6 +501,7 @@ export default function AdminMediaPage() {
               </span>
               <Button
                 variant="outline"
+                className="rounded-full"
                 disabled={page >= data.pagination.totalPages}
                 onClick={() => setPage((p) => p + 1)}
               >

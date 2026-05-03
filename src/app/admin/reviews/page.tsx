@@ -6,13 +6,15 @@ import { useSession } from "@/lib/auth-client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StarRating } from "@/components/ui/star-rating";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RoleRequiredState, SignInRequiredState } from "@/components/ui/access-state";
 import { Check, X, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 interface AdminReview {
   id: string;
@@ -29,9 +31,11 @@ interface AdminReview {
 
 export default function AdminReviewsPage() {
   const { data: session } = useSession();
+  const role = (session?.user as Record<string, unknown>)?.role as string | undefined;
   const queryClient = useQueryClient();
   const [tab, setTab] = useState("PENDING");
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-reviews", tab, page],
@@ -47,7 +51,7 @@ export default function AdminReviewsPage() {
       }>("/reviews/admin/all", { params: { page, limit: 10, status: tab } });
       return res.data;
     },
-    enabled: (session?.user as Record<string, unknown>)?.role === "ADMIN",
+    enabled: role === "ADMIN",
   });
 
   const statusMutation = useMutation({
@@ -67,17 +71,43 @@ export default function AdminReviewsPage() {
     },
   });
 
-  if ((session?.user as Record<string, unknown>)?.role !== "ADMIN") {
+  const filteredReviews = useMemo(
+    () =>
+      data?.data.filter((review) => {
+        const haystack = `${review.user.name} ${review.user.email} ${review.media.title} ${review.content}`.toLowerCase();
+        return haystack.includes(search.toLowerCase());
+      }) ?? [],
+    [data?.data, search],
+  );
+
+  if (!session?.user) {
     return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <p>Admin access required</p>
-      </div>
+      <SignInRequiredState
+        title="Sign in to moderate reviews"
+        description="Review moderation tools are available to admin accounts after authentication."
+      />
+    );
+  }
+
+  if (role !== "ADMIN") {
+    return (
+      <RoleRequiredState
+        title="Admin access required"
+        description="Only administrator accounts can approve, unpublish, or remove reviews."
+      />
     );
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold mb-6">Manage Reviews</h1>
+    <div className="space-y-6">
+      <div className="surface-card p-6">
+        <Input
+          placeholder="Filter by reviewer, email, title, or review text"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          className="rounded-full"
+        />
+      </div>
 
       <Tabs
         value={tab}
@@ -101,8 +131,8 @@ export default function AdminReviewsPage() {
             </div>
           ) : data?.data?.length ? (
             <div className="space-y-4">
-              {data.data.map((review) => (
-                <Card key={review.id}>
+              {filteredReviews.map((review) => (
+                <Card key={review.id} className="surface-card">
                   <CardContent className="pt-6">
                     <div className="flex items-start justify-between">
                       <div className="space-y-2 flex-1">
@@ -209,6 +239,7 @@ export default function AdminReviewsPage() {
                 <div className="flex justify-center gap-2">
                   <Button
                     variant="outline"
+                    className="rounded-full"
                     disabled={page <= 1}
                     onClick={() => setPage((p) => p - 1)}
                   >
@@ -219,6 +250,7 @@ export default function AdminReviewsPage() {
                   </span>
                   <Button
                     variant="outline"
+                    className="rounded-full"
                     disabled={page >= data.pagination.totalPages}
                     onClick={() => setPage((p) => p + 1)}
                   >

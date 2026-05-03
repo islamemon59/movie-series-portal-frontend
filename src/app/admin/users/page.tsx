@@ -7,7 +7,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RoleRequiredState, SignInRequiredState } from "@/components/ui/access-state";
 import {
   Table,
   TableBody,
@@ -16,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 interface AdminUser {
   id: string;
@@ -30,7 +32,10 @@ interface AdminUser {
 
 export default function AdminUsersPage() {
   const { data: session } = useSession();
+  const role = (session?.user as Record<string, unknown>)?.role as string | undefined;
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("ALL");
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-users", page],
@@ -46,20 +51,80 @@ export default function AdminUsersPage() {
       }>("/admin/users", { params: { page, limit: 10 } });
       return res.data;
     },
-    enabled: (session?.user as Record<string, unknown>)?.role === "ADMIN",
+    enabled: role === "ADMIN",
   });
+  const filteredUsers = useMemo(
+    () =>
+      data?.data.filter((user) => {
+        const matchesSearch =
+          user.name.toLowerCase().includes(search.toLowerCase()) ||
+          user.email.toLowerCase().includes(search.toLowerCase());
+        const matchesRole = roleFilter === "ALL" || user.role === roleFilter;
+        return matchesSearch && matchesRole;
+      }) ?? [],
+    [data?.data, roleFilter, search],
+  );
 
-  if ((session?.user as Record<string, unknown>)?.role !== "ADMIN") {
+  if (!session?.user) {
     return (
-      <div className="container mx-auto px-4 py-16 text-center">
-        <p>Admin access required</p>
-      </div>
+      <SignInRequiredState
+        title="Sign in to access user management"
+        description="Administrative user tables are only available after signing in with an authorized account."
+      />
+    );
+  }
+
+  if (role !== "ADMIN") {
+    return (
+      <RoleRequiredState
+        title="Admin access required"
+        description="User management is reserved for administrator accounts."
+      />
     );
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold mb-6">Manage Users</h1>
+    <div className="space-y-6">
+      <div className="surface-card p-6">
+        <div className="grid gap-3 md:grid-cols-[1fr_auto_auto]">
+          <Input
+            placeholder="Filter users by name or email"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="rounded-full"
+          />
+          <Button
+            variant={roleFilter === "ALL" ? "default" : "outline"}
+            className="rounded-full"
+            onClick={() => setRoleFilter("ALL")}
+          >
+            All roles
+          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant={roleFilter === "ADMIN" ? "default" : "outline"}
+              className="rounded-full"
+              onClick={() => setRoleFilter("ADMIN")}
+            >
+              Admin
+            </Button>
+            <Button
+              variant={roleFilter === "MANAGER" ? "default" : "outline"}
+              className="rounded-full"
+              onClick={() => setRoleFilter("MANAGER")}
+            >
+              Manager
+            </Button>
+            <Button
+              variant={roleFilter === "USER" ? "default" : "outline"}
+              className="rounded-full"
+              onClick={() => setRoleFilter("USER")}
+            >
+              User
+            </Button>
+          </div>
+        </div>
+      </div>
 
       {isLoading ? (
         <div className="space-y-3">
@@ -68,7 +133,7 @@ export default function AdminUsersPage() {
           ))}
         </div>
       ) : (
-        <Card>
+        <Card className="surface-card">
           <CardContent className="pt-6">
             <Table>
               <TableHeader>
@@ -82,7 +147,7 @@ export default function AdminUsersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data?.data?.map((user) => (
+                {filteredUsers.map((user) => (
                   <TableRow key={user.id}>
                     <TableCell>
                       <div className="flex items-center gap-2">
@@ -121,6 +186,7 @@ export default function AdminUsersPage() {
               <div className="flex justify-center gap-2 mt-4">
                 <Button
                   variant="outline"
+                  className="rounded-full"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => p - 1)}
                 >
@@ -131,6 +197,7 @@ export default function AdminUsersPage() {
                 </span>
                 <Button
                   variant="outline"
+                  className="rounded-full"
                   disabled={page >= data.pagination.totalPages}
                   onClick={() => setPage((p) => p + 1)}
                 >

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Star } from "lucide-react";
+import { CalendarDays, Star, Ticket } from "lucide-react";
 import type { Media } from "@/types";
 
 interface MediaCardProps {
@@ -13,8 +13,8 @@ interface MediaCardProps {
 
 export function MediaCard({ media }: MediaCardProps) {
   return (
-    <Link href={`/media/${media.id}`}>
-      <Card className="group overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1">
+    <Card className="group surface-card flex h-full flex-col overflow-hidden transition-all hover:-translate-y-1 hover:shadow-2xl">
+      <Link href={`/media/${media.id}`} className="flex h-full flex-col">
         <div className="relative aspect-2/3 overflow-hidden">
           <Image
             src={media.posterUrl || "/placeholder.svg"}
@@ -37,32 +37,41 @@ export function MediaCard({ media }: MediaCardProps) {
             </Badge>
           </div>
         </div>
-        <CardContent className="p-3">
-          <h3 className="font-semibold text-sm line-clamp-1">{media.title}</h3>
-          <div className="flex items-center justify-between mt-1">
-            <span className="text-xs text-muted-foreground">
+        <CardContent className="flex flex-1 flex-col p-4">
+          <h3 className="text-lg font-semibold line-clamp-1">{media.title}</h3>
+          <p className="mt-2 line-clamp-3 text-sm leading-6 text-muted-foreground">
+            {media.synopsis}
+          </p>
+
+          <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <CalendarDays className="h-3.5 w-3.5 text-primary" />
               {media.releaseYear}
             </span>
-            <div className="flex items-center gap-1">
-              <Star className="h-3 w-3 fill-yellow-500 text-yellow-500" />
-              <span className="text-xs font-medium">
-                {media.avgRating || "N/A"}
-              </span>
-            </div>
+            <span className="inline-flex items-center gap-1">
+              <Star className="h-3.5 w-3.5 fill-yellow-500 text-yellow-500" />
+              {media.avgRating || "N/A"} / 10
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Ticket className="h-3.5 w-3.5 text-primary" />
+              {media.pricing}
+            </span>
+            <span>{media._count.reviews} reviews</span>
           </div>
-          <div className="flex gap-1 mt-1 flex-wrap">
+
+          <div className="mt-4 flex gap-1 flex-wrap">
             {media.genres.slice(0, 2).map((genre) => (
-              <Badge
-                key={genre}
-                variant="outline"
-                className="text-[10px] px-1 py-0"
-              >
+              <Badge key={genre} variant="outline" className="rounded-full px-2 py-1 text-[10px]">
                 {genre}
               </Badge>
             ))}
           </div>
+
+          <div className="mt-5 rounded-full border border-border/70 px-4 py-2 text-center text-sm font-medium transition-colors group-hover:border-primary group-hover:text-primary">
+              View Details
+          </div>
         </CardContent>
-      </Card>
-    </Link>
+      </Link>
+    </Card>
   );
 }

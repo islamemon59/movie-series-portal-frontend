@@ -27,6 +27,17 @@ export interface MediaDetail extends Media {
   reviews: ReviewWithUser[];
 }
 
+export interface RecommendedMedia extends Media {
+  recommendationReason: string;
+}
+
+export interface SearchSuggestion {
+  id: string;
+  title: string;
+  subtitle: string;
+  posterUrl: string | null;
+}
+
 // ─── Review Types ─────────────────────────────────────────────
 
 export interface Review {
@@ -93,6 +104,15 @@ export interface User {
   role: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface UserProfile extends User {
+  _count: {
+    reviews: number;
+    comments: number;
+    watchlist: number;
+    subscriptions: number;
+  };
 }
 
 // ─── Subscription Types ───────────────────────────────────────

@@ -10,31 +10,27 @@ export const metadata: Metadata = {
 export default function PricingPage() {
   return (
     <section className="relative overflow-hidden">
-      {/* Background decoration */}
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute left-1/2 top-0 -translate-x-1/2 h-150 w-225 rounded-full bg-primary/5 blur-3xl" />
       </div>
 
-      <div className="container mx-auto px-4 py-16 sm:py-24">
-        {/* Header */}
-        <div className="mx-auto max-w-2xl text-center mb-16">
-          <p className="text-sm font-semibold uppercase tracking-widest text-primary mb-4">
+      <div className="section-block py-16 sm:py-20">
+        <div className="mx-auto mb-16 max-w-2xl text-center">
+          <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-primary">
             Pricing
           </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight">
+          <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
             Choose Your Plan
           </h1>
-          <p className="mt-4 text-lg text-muted-foreground leading-relaxed">
+          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
             Unlock premium features and start streaming today.
             <br className="hidden sm:block" />
             Cancel anytime, no hidden fees.
           </p>
         </div>
 
-        {/* Interactive pricing cards (client component) */}
         <PricingCards />
 
-        {/* Trust signals */}
         <div className="mx-auto mt-16 flex flex-wrap items-center justify-center gap-x-8 gap-y-4 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <svg

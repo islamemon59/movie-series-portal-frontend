@@ -1,153 +1,145 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { signUp, signIn } from "@/lib/auth-client";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Film, Loader2 } from "lucide-react";
+import { signIn, signUp } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Film, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+
+const facebookEnabled = process.env.NEXT_PUBLIC_FACEBOOK_LOGIN_ENABLED === "true";
 
 export default function SignUpPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [success, setSuccess] = useState("");
 
-  const handleSignUp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (password.length < 8) {
-      toast.error("Password must be at least 8 characters");
-      return;
-    }
+  const validate = () => {
+    const nextErrors: Record<string, string> = {};
+    if (name.trim().length < 2) nextErrors.name = "Name must be at least 2 characters.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) nextErrors.email = "Enter a valid email address.";
+    if (password.length < 8) nextErrors.password = "Password must be at least 8 characters.";
+    if (password !== confirmPassword) nextErrors.confirmPassword = "Passwords do not match.";
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleSignUp = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSuccess("");
+    if (!validate()) return;
+
     setLoading(true);
     try {
       const result = await signUp.email({ name, email, password });
       if (result.error) {
         toast.error(result.error.message || "Sign up failed");
       } else {
-        toast.success("Account created successfully!");
-        router.push("/");
+        setSuccess("Account created successfully. Redirecting to your dashboard.");
+        toast.success("Welcome to MovieHub.");
+        router.push("/dashboard");
         router.refresh();
       }
     } catch {
-      toast.error("Something went wrong");
+      toast.error("Something went wrong while creating the account.");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleGoogleSignIn = async () => {
-    await signIn.social({
-      provider: "google",
-      callbackURL: "/",
-    });
+  const handleGoogleSignUp = async () => {
+    await signIn.social({ provider: "google", callbackURL: "/dashboard" });
+  };
+
+  const handleFacebookSignUp = async () => {
+    await signIn.social({ provider: "facebook", callbackURL: "/dashboard" });
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center px-4">
-      <Card className="w-full max-w-md">
+    <div className="section-block flex items-center justify-center py-12">
+      <Card className="surface-card w-full max-w-lg">
         <CardHeader className="text-center">
-          <div className="flex justify-center mb-2">
-            <Film className="h-8 w-8 text-primary" />
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+            <Film className="h-6 w-6" />
           </div>
-          <CardTitle className="text-2xl">Create Account</CardTitle>
-          <CardDescription>Join MovieHub and start reviewing</CardDescription>
+          <CardTitle className="mt-3 text-3xl">Create your MovieHub account</CardTitle>
+          <CardDescription>
+            Join to save watchlists, publish reviews, and unlock premium experiences.
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={handleGoogleSignIn}
-          >
-            <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
-              <path
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"
-                fill="#4285F4"
-              />
-              <path
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                fill="#34A853"
-              />
-              <path
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                fill="#FBBC05"
-              />
-              <path
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                fill="#EA4335"
-              />
-            </svg>
-            Continue with Google
-          </Button>
+        <CardContent className="space-y-5">
+          <div className={`grid gap-3 ${facebookEnabled ? "sm:grid-cols-2" : ""}`}>
+            <Button variant="outline" className="h-11 w-full rounded-full" onClick={handleGoogleSignUp}>
+              Continue with Google
+            </Button>
+            {facebookEnabled ? (
+              <Button variant="outline" className="h-11 w-full rounded-full" onClick={handleFacebookSignUp}>
+                Continue with Facebook
+              </Button>
+            ) : null}
+          </div>
+
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
               <Separator />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-2 text-muted-foreground">or</span>
+              <span className="bg-card px-2 text-muted-foreground">or sign up with email</span>
             </div>
           </div>
+
           <form onSubmit={handleSignUp} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="name">Name</Label>
-              <Input
-                id="name"
-                placeholder="Your name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
+              <Input id="name" value={name} onChange={(event) => setName(event.target.value)} />
+              {errors.name ? <p className="text-xs text-destructive">{errors.name}</p> : null}
             </div>
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
+              <Input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+              {errors.email ? <p className="text-xs text-destructive">{errors.email}</p> : null}
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={8}
-              />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
+                {errors.password ? <p className="text-xs text-destructive">{errors.password}</p> : null}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="confirm-password">Confirm password</Label>
+                <Input
+                  id="confirm-password"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                />
+                {errors.confirmPassword ? <p className="text-xs text-destructive">{errors.confirmPassword}</p> : null}
+              </div>
             </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+
+            {success ? <p className="rounded-2xl bg-accent/40 px-4 py-3 text-sm">{success}</p> : null}
+
+            <Button type="submit" className="h-11 w-full rounded-full" disabled={loading}>
+              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Create Account
             </Button>
           </form>
         </CardContent>
         <CardFooter className="justify-center">
           <p className="text-sm text-muted-foreground">
-            Already have an account?{" "}
-            <Link
-              href="/auth/sign-in"
-              className="font-medium text-primary hover:underline"
-            >
-              Sign In
+            Already registered?{" "}
+            <Link href="/auth/sign-in" className="font-medium text-primary hover:underline">
+              Sign in
             </Link>
           </p>
         </CardFooter>
